@@ -1,5 +1,5 @@
 [build]
-  command = "rm -rf dist && mkdir -p dist && cp -r index.html css js assets dist/"
+  command = "rm -rf dist && mkdir -p dist && cp -r index.html manifest.json sw.js icons css js assets dist/"
   publish = "dist"
 
 [[headers]]

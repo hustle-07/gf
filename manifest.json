@@ -1,0 +1,17 @@
+{
+  "name": "Sherlock — Visual & Face Similarity Search Studio",
+  "short_name": "Sherlock",
+  "description": "Privacy-first on-device visual similarity, face framing, perceptual hashing, and reverse-image search studio.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f3ee",
+  "theme_color": "#15171a",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

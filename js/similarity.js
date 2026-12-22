@@ -1,10 +1,17 @@
 /**
  * Sherlock Visual Similarity Engine
  * Pure client-side perceptual hashing, color/luminance histograms,
- * image quality analysis, and browser-native face-region detection.
+ * image quality analysis, customizable weighted scoring, and native face framing.
  */
 
 const HASH_SIZE = 8;
+
+export const DEFAULT_WEIGHTS = {
+  structure: 0.45, // dHash + aHash combined
+  color: 0.25,
+  lighting: 0.12,
+  composition: 0.18,
+};
 
 /**
  * Load an image from URL or data URL with CORS safety fallback.
@@ -27,9 +34,6 @@ export function loadImage(src, { allowAnonymous = true } = {}) {
   });
 }
 
-/**
- * Create a small offscreen canvas from an image or canvas source.
- */
 function samplePixels(source, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -39,9 +43,6 @@ function samplePixels(source, width, height) {
   return ctx.getImageData(0, 0, width, height).data;
 }
 
-/**
- * Compute 64-bit difference hash (dHash) as a 16-char hex string.
- */
 export function computeDHash(source) {
   const w = HASH_SIZE + 1;
   const h = HASH_SIZE;
@@ -60,9 +61,6 @@ export function computeDHash(source) {
   return binaryToHex(bits.join(''));
 }
 
-/**
- * Compute 64-bit average hash (aHash) as a 16-char hex string.
- */
 export function computeAHash(source) {
   const data = samplePixels(source, HASH_SIZE, HASH_SIZE);
   const lumas = [];
@@ -76,9 +74,6 @@ export function computeAHash(source) {
   return binaryToHex(lumas.map((v) => (v >= avg ? '1' : '0')).join(''));
 }
 
-/**
- * Compute normalized 4x4x4 RGB color histogram (64 bins) + 16-bin luminance histogram.
- */
 export function computeHistograms(source) {
   const data = samplePixels(source, 48, 48);
   const rgb = new Float32Array(64);
@@ -100,9 +95,6 @@ export function computeHistograms(source) {
   return { rgb: Array.from(rgb), luma: Array.from(luma) };
 }
 
-/**
- * Compute dominant palette (5 hex swatches) using simple 3D quantization buckets.
- */
 export function extractDominantPalette(source, maxColors = 5) {
   const data = samplePixels(source, 32, 32);
   const buckets = new Map();
@@ -131,9 +123,6 @@ export function extractDominantPalette(source, maxColors = 5) {
     });
 }
 
-/**
- * Compute image quality metrics: brightness, contrast, and Laplacian-style sharpness.
- */
 export function analyzeImageQuality(source) {
   const w = 96;
   const h = 96;
@@ -154,7 +143,6 @@ export function analyzeImageQuality(source) {
   const variance = Math.max(0, sumSq / (w * h) - mean * mean);
   const contrast = Math.sqrt(variance);
 
-  // Laplacian variance proxy for sharpness
   let lapSum = 0;
   let lapSq = 0;
   let lapCount = 0;
@@ -194,9 +182,6 @@ export function analyzeImageQuality(source) {
   };
 }
 
-/**
- * Full visual signature used to rank visually similar images locally.
- */
 export function computeVisualSignature(source) {
   const dHash = computeDHash(source);
   const aHash = computeAHash(source);
@@ -207,9 +192,6 @@ export function computeVisualSignature(source) {
   return { dHash, aHash, histograms, palette, quality, structure };
 }
 
-/**
- * Compute a compact 16x16 normalized grayscale structure vector for fine tone comparison.
- */
 function computeStructureVector(source) {
   const data = samplePixels(source, 16, 16);
   const vec = new Float32Array(256);
@@ -232,9 +214,35 @@ function computeStructureVector(source) {
 }
 
 /**
- * Compare two visual signatures and return a breakdown (0-100 scores).
+ * Pure weighted score calculator (exported for live re-ranking and unit tests).
  */
-export function compareSignatures(sigA, sigB) {
+export function computeWeightedOverall(metrics, weights = DEFAULT_WEIGHTS, neuralResult = null) {
+  const wSum = (weights.structure + weights.color + weights.lighting + weights.composition) || 1;
+  const structCombined = metrics.dHashSimilarity * 0.62 + metrics.aHashSimilarity * 0.38;
+  const visualScore =
+    (structCombined * weights.structure +
+      metrics.colorSimilarity * weights.color +
+      metrics.lightingSimilarity * weights.lighting +
+      metrics.compositionSimilarity * weights.composition) /
+    wSum;
+
+  if (neuralResult && typeof neuralResult.similarity === 'number') {
+    // When real 128-D face embeddings exist for both images, weight face recognition heavily
+    return Math.max(0, Math.min(100, Math.round(neuralResult.similarity * 0.72 + visualScore * 0.28)));
+  }
+  return Math.max(0, Math.min(100, Math.round(visualScore)));
+}
+
+export function getConfidenceTier(score) {
+  if (score >= 72) return { label: 'Strong', key: 'high' };
+  if (score >= 50) return { label: 'Moderate', key: 'mid' };
+  return { label: 'Low', key: 'low' };
+}
+
+/**
+ * Compare two visual signatures and optionally incorporate a neural face-embedding result.
+ */
+export function compareSignatures(sigA, sigB, weights = DEFAULT_WEIGHTS, neuralResult = null) {
   const dDist = hammingDistanceHex(sigA.dHash, sigB.dHash);
   const aDist = hammingDistanceHex(sigA.aHash, sigB.aHash);
 
@@ -245,32 +253,25 @@ export function compareSignatures(sigA, sigB) {
   const structRaw = cosineSimilarity(sigA.structure, sigB.structure);
   const structScore = Math.max(0, Math.min(100, ((structRaw + 1) / 2) * 100));
 
-  const overall = Math.round(
-    dScore * 0.28 +
-    aScore * 0.17 +
-    colorScore * 0.25 +
-    lumaScore * 0.12 +
-    structScore * 0.18
-  );
-
-  return {
-    overall: Math.max(0, Math.min(100, overall)),
+  const metrics = {
     dHashSimilarity: Math.round(dScore),
     aHashSimilarity: Math.round(aScore),
     colorSimilarity: Math.round(colorScore),
     lightingSimilarity: Math.round(lumaScore),
     compositionSimilarity: Math.round(structScore),
     hammingDistance: dDist,
+    faceSimilarity: neuralResult ? neuralResult.similarity : null,
+    faceDistance: neuralResult ? neuralResult.distance : null,
+  };
+
+  return {
+    ...metrics,
+    overall: computeWeightedOverall(metrics, weights, neuralResult),
   };
 }
 
-/**
- * Detect a likely face bounding box using native FaceDetector when available,
- * otherwise a warm skin-tone centroid heuristic falling back to portrait framing.
- * Returns normalized coordinates { x, y, w, h, method } in [0..1].
- */
 export async function detectFaceRegion(img) {
-  if ('FaceDetector' in window) {
+  if (typeof window !== 'undefined' && 'FaceDetector' in window) {
     try {
       const detector = new window.FaceDetector({ maxDetectedFaces: 3, fastMode: true });
       const faces = await detector.detect(img);
@@ -300,7 +301,6 @@ export async function detectFaceRegion(img) {
     }
   }
 
-  // Fallback: YCbCr skin-tone saliency weighting concentrated in upper-middle portrait zone
   try {
     const sw = 64;
     const sh = 64;
@@ -324,7 +324,6 @@ export async function detectFaceRegion(img) {
 
         const isSkin = cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && luma > 45;
         if (isSkin) {
-          // Bias toward center-upper area where faces normally appear
           const cx = (x / sw - 0.5) * 1.7;
           const cy = (y / sh - 0.4) * 1.6;
           const spatialWeight = Math.exp(-(cx * cx + cy * cy));
@@ -367,7 +366,7 @@ export async function detectFaceRegion(img) {
   };
 }
 
-function binaryToHex(bits) {
+export function binaryToHex(bits) {
   let hex = '';
   for (let i = 0; i < bits.length; i += 4) {
     hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
@@ -388,7 +387,7 @@ export function hammingDistanceHex(hexA, hexB) {
   return dist;
 }
 
-function bhattacharyyaSimilarity(h1, h2) {
+export function bhattacharyyaSimilarity(h1, h2) {
   let coeff = 0;
   const n = Math.min(h1.length, h2.length);
   for (let i = 0; i < n; i++) {
@@ -397,7 +396,7 @@ function bhattacharyyaSimilarity(h1, h2) {
   return Math.max(0, Math.min(1, coeff));
 }
 
-function cosineSimilarity(v1, v2) {
+export function cosineSimilarity(v1, v2) {
   let dot = 0;
   let n1 = 0;
   let n2 = 0;
@@ -411,9 +410,6 @@ function cosineSimilarity(v1, v2) {
   return denom === 0 ? 0 : dot / denom;
 }
 
-/**
- * Render the cropped + rotated image region into a downloadable canvas.
- */
 export function renderCroppedCanvas(img, cropNorm, rotationDeg = 0, outSize = 512) {
   const rotCanvas = document.createElement('canvas');
   const nw = img.naturalWidth || img.width;

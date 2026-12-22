@@ -1,10 +1,23 @@
 /**
- * On-Device Private Search History (localStorage)
- * Zero server uploads — every saved fingerprint and thumbnail stays inside this browser.
+ * On-Device Private Storage (localStorage)
+ * Manages search history, saved match bookmarks, theme, privacy mode, and scoring weights.
  */
 
 const HISTORY_KEY = 'sherlock.visual.history.v1';
-const MAX_HISTORY_ITEMS = 18;
+const BOOKMARKS_KEY = 'sherlock.visual.bookmarks.v1';
+const SETTINGS_KEY = 'sherlock.visual.settings.v1';
+const MAX_HISTORY_ITEMS = 24;
+
+export const DEFAULT_SETTINGS = {
+  theme: 'light', // 'light' | 'dark'
+  incognito: false,
+  weights: {
+    structure: 45,
+    color: 25,
+    lighting: 12,
+    composition: 18,
+  },
+};
 
 export function loadHistory() {
   try {
@@ -23,11 +36,10 @@ export function saveHistoryEntry(entry) {
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
   } catch {
-    // If quota is tight, trim aggressively and retry once
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(next.slice(0, 6)));
     } catch {
-      // Silently ignore unavailable storage
+      // ignore unavailable storage
     }
   }
   return next;
@@ -50,6 +62,59 @@ export function clearAllHistory() {
     // ignore
   }
   return [];
+}
+
+export function loadBookmarks() {
+  try {
+    const raw = localStorage.getItem(BOOKMARKS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleBookmark(id) {
+  const current = new Set(loadBookmarks());
+  if (current.has(id)) current.delete(id);
+  else current.add(id);
+  const next = Array.from(current);
+  try {
+    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return structuredClone(DEFAULT_SETTINGS);
+    const parsed = JSON.parse(raw);
+    return {
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      incognito: Boolean(parsed.incognito),
+      weights: {
+        structure: Number.isFinite(parsed.weights?.structure) ? parsed.weights.structure : DEFAULT_SETTINGS.weights.structure,
+        color: Number.isFinite(parsed.weights?.color) ? parsed.weights.color : DEFAULT_SETTINGS.weights.color,
+        lighting: Number.isFinite(parsed.weights?.lighting) ? parsed.weights.lighting : DEFAULT_SETTINGS.weights.lighting,
+        composition: Number.isFinite(parsed.weights?.composition) ? parsed.weights.composition : DEFAULT_SETTINGS.weights.composition,
+      },
+    };
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+}
+
+export function saveSettings(settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore
+  }
+  return settings;
 }
 
 export function formatRelativeTime(timestamp) {
