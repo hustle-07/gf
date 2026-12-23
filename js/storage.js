@@ -11,6 +11,7 @@ const MAX_HISTORY_ITEMS = 24;
 export const DEFAULT_SETTINGS = {
   theme: 'light', // 'light' | 'dark'
   incognito: false,
+  apiEndpoint: '',
   weights: {
     structure: 45,
     color: 25,
@@ -96,6 +97,7 @@ export function loadSettings() {
     return {
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       incognito: Boolean(parsed.incognito),
+      apiEndpoint: typeof parsed.apiEndpoint === 'string' ? parsed.apiEndpoint.trim() : '',
       weights: {
         structure: Number.isFinite(parsed.weights?.structure) ? parsed.weights.structure : DEFAULT_SETTINGS.weights.structure,
         color: Number.isFinite(parsed.weights?.color) ? parsed.weights.color : DEFAULT_SETTINGS.weights.color,

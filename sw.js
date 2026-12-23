@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sherlock-studio-v2.1';
+const CACHE_NAME = 'sherlock-studio-v2.2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   './js/face-ai.js',
   './js/samples.js',
   './js/similarity.js',
+  './js/social-parser.js',
   './js/storage.js',
   './assets/query-portrait.jpg',
   './assets/sample-cafe.jpg',

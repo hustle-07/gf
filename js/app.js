@@ -36,6 +36,7 @@ import {
   formatRelativeTime,
 } from './storage.js';
 import { FaceCropper } from './cropper.js';
+import { buildSocialPivotLinks } from './social-parser.js';
 
 const state = {
   view: 'upload',
@@ -59,6 +60,8 @@ const state = {
   history: loadHistory(),
   bookmarks: new Set(loadBookmarks()),
   settings: loadSettings(),
+  liveMode: false,
+  liveProvider: '',
 };
 
 const els = {};
@@ -84,7 +87,8 @@ function cacheElements() {
     'scan-thumb', 'scan-stage-label', 'scan-heading', 'scan-progressbar', 'scan-progress-fill', 'scan-checklist',
     'result-query-thumb', 'result-dhash', 'result-mode-badge', 'results-meta-line',
     'btn-adjust-crop', 'btn-download-crop', 'btn-export-json', 'btn-print-report', 'btn-new-search',
-    'btn-copy-crop', 'handoff-note', 'web-engines-grid',
+    'btn-run-live-search', 'btn-copy-crop', 'handoff-note', 'web-engines-grid',
+    'social-pivot-form', 'social-clue-input', 'social-pivot-links',
     'w-structure', 'w-color', 'w-lighting', 'w-composition',
     'w-val-structure', 'w-val-color', 'w-val-lighting', 'w-val-composition',
     'category-filters', 'saved-count', 'scoring-mode-badge', 'sort-select', 'results-grid',
@@ -98,6 +102,7 @@ function cacheElements() {
     'history-dialog', 'history-list', 'btn-clear-history',
     'archive-dialog', 'archive-file-input', 'btn-add-archive', 'archive-summary-text', 'archive-grid',
     'settings-dialog', 'theme-light-btn', 'theme-dark-btn', 'toggle-incognito',
+    'settings-api-endpoint', 'btn-test-api', 'settings-api-status',
     'settings-ai-desc', 'btn-settings-load-ai', 'btn-reset-weights',
     'toast',
   ];
@@ -156,6 +161,10 @@ function applySettingsToUI() {
     els[`w-${key}`].value = String(w[key]);
     els[`w-val-${key}`].textContent = String(w[key]);
   }
+  els['settings-api-endpoint'].value = state.settings.apiEndpoint || '';
+  els['settings-api-status'].textContent = state.settings.apiEndpoint
+    ? `Configured: ${state.settings.apiEndpoint}`
+    : 'Not configured — using local demo archive.';
 }
 
 function getNormalizedWeights() {
@@ -292,7 +301,12 @@ function bindEvents() {
   els['btn-download-crop'].addEventListener('click', () => downloadCroppedImage());
   els['btn-export-json'].addEventListener('click', () => exportReportJson());
   els['btn-print-report'].addEventListener('click', () => window.print());
+  els['btn-run-live-search'].addEventListener('click', () => runLiveWebSearch());
   els['btn-copy-crop'].addEventListener('click', () => copyCroppedImage());
+  els['social-pivot-form'].addEventListener('submit', (e) => {
+    e.preventDefault();
+    renderSocialPivotLinks();
+  });
 
   // Weight sliders — live re-rank without re-scanning
   for (const key of ['structure', 'color', 'lighting', 'composition']) {
@@ -400,6 +414,14 @@ function bindEvents() {
     applySettingsToUI();
     showToast(e.target.checked ? 'Incognito mode enabled — history paused.' : 'Local history resumed.');
   });
+  els['settings-api-endpoint'].addEventListener('change', (e) => {
+    state.settings.apiEndpoint = e.target.value.trim();
+    saveSettings(state.settings);
+    els['settings-api-status'].textContent = state.settings.apiEndpoint
+      ? `Saved: ${state.settings.apiEndpoint}`
+      : 'Not configured — using local demo archive.';
+  });
+  els['btn-test-api'].addEventListener('click', () => testLiveApiConnection());
   els['btn-reset-weights'].addEventListener('click', () => {
     state.settings.weights = structuredClone(DEFAULT_SETTINGS.weights);
     saveSettings(state.settings);
@@ -795,7 +817,12 @@ async function runVisualSearch() {
     });
   }
   ranked.sort((a, b) => b.scores.overall - a.scores.overall);
+  state.liveMode = false;
+  state.liveProvider = '';
   state.results = ranked;
+  els['scoring-mode-badge'].textContent = state.queryFaceDescriptor
+    ? 'Neural 128-D + pixel scoring'
+    : 'Real client-side pixel scoring';
   await sleep(200);
 
   // Save on-device history unless incognito mode is active
@@ -845,8 +872,8 @@ function resetFilterTabs() {
 function renderWebEngines() {
   const hasUrl = Boolean(state.sourceUrl && /^https?:\/\//.test(state.sourceUrl));
   els['handoff-note'].textContent = hasUrl
-    ? 'Direct links below pass your image URL straight to each public reverse-image engine.'
-    : 'Because browsers block cross-origin scraping, copy or download your cropped photo, then drop it into a public reverse-image engine below.';
+    ? 'Direct links pass your image URL straight to each reverse-image engine, or click Run Live Web Search with a configured proxy.'
+    : 'Finding public Instagram or social profiles from a face requires a server-side visual search index. Copy or download your crop for free engines below, or configure an authorized API proxy in Settings.';
 
   els['web-engines-grid'].innerHTML = '';
   for (const engine of WEB_SEARCH_ENGINES) {
@@ -864,6 +891,100 @@ function renderWebEngines() {
       <small>${engine.description}</small>
     `;
     els['web-engines-grid'].appendChild(a);
+  }
+}
+
+function renderSocialPivotLinks() {
+  const clue = els['social-clue-input'].value.trim();
+  const links = buildSocialPivotLinks(clue);
+  if (links.length === 0) {
+    els['social-pivot-links'].hidden = true;
+    showToast('Enter a name or @handle clue first.');
+    return;
+  }
+  els['social-pivot-links'].innerHTML = '';
+  for (const link of links) {
+    const a = document.createElement('a');
+    a.className = 'btn-secondary btn-sm';
+    a.href = link.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = `${link.name} ↗`;
+    els['social-pivot-links'].appendChild(a);
+  }
+  els['social-pivot-links'].hidden = false;
+}
+
+async function testLiveApiConnection() {
+  const raw = els['settings-api-endpoint'].value.trim();
+  if (!raw) {
+    els['settings-api-status'].textContent = 'Enter a proxy URL (e.g. http://127.0.0.1:8787/api/search).';
+    return;
+  }
+  state.settings.apiEndpoint = raw;
+  saveSettings(state.settings);
+  els['btn-test-api'].disabled = true;
+  els['settings-api-status'].textContent = 'Checking endpoint…';
+
+  try {
+    const healthUrl = raw.endsWith('/api/search') ? raw.replace(/\/api\/search$/, '/api/health') : raw;
+    const resp = await fetch(healthUrl);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const active = Object.entries(data.providers || {}).filter(([, on]) => on).map(([k]) => k);
+    els['settings-api-status'].textContent = active.length > 0
+      ? `Connected — active provider(s): ${active.join(', ')}.`
+      : 'Proxy reachable, but no API key set (GOOGLE_VISION_API_KEY or SERPAPI_KEY).';
+  } catch (err) {
+    els['settings-api-status'].textContent = `Could not reach endpoint (${err.message}).`;
+  } finally {
+    els['btn-test-api'].disabled = false;
+  }
+}
+
+async function runLiveWebSearch() {
+  const endpoint = (state.settings.apiEndpoint || '').trim();
+  if (!endpoint) {
+    applySettingsToUI();
+    els['settings-dialog'].showModal();
+    els['settings-api-status'].textContent = 'Configure a live search proxy URL (with GOOGLE_VISION_API_KEY or SERPAPI_KEY) to search Instagram & the public web.';
+    return;
+  }
+  if (!state.croppedDataUrl) {
+    showToast('Upload and frame a photo first.');
+    return;
+  }
+
+  els['btn-run-live-search'].disabled = true;
+  els['btn-run-live-search'].textContent = 'Searching web…';
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageBase64: state.croppedDataUrl,
+        imageUrl: state.sourceUrl || undefined,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.error || `HTTP ${resp.status}`);
+    }
+    state.liveMode = true;
+    state.liveProvider = data.provider || 'live-api';
+    state.results = Array.isArray(data.matches) ? data.matches : [];
+    els['scoring-mode-badge'].textContent = `Live Web API (${state.liveProvider})`;
+    els['result-mode-badge'].textContent = '· Live Web';
+    const igCount = state.results.filter((r) => r.category === 'Instagram').length;
+    els['results-meta-line'].textContent = `Found ${state.results.length} public web matches (${igCount} Instagram) via ${state.liveProvider}`;
+    resetFilterTabs();
+    renderResultsGrid();
+    showToast(`Loaded ${state.results.length} live web matches.`);
+  } catch (err) {
+    showToast(`Live search failed: ${err.message}`);
+  } finally {
+    els['btn-run-live-search'].disabled = false;
+    els['btn-run-live-search'].textContent = 'Run Live Web Search';
   }
 }
 
@@ -885,9 +1006,13 @@ function renderResultsGrid() {
 
   els['results-grid'].innerHTML = '';
   if (filtered.length === 0) {
-    els['results-grid'].innerHTML = state.activeCategory === 'Saved'
-      ? '<div class="empty-state">No saved matches yet. Tap the star icon on any match card to bookmark it here.</div>'
-      : `<div class="empty-state">No reference images in the <strong>${state.activeCategory}</strong> category. Try switching back to <strong>All</strong>.</div>`;
+    if (state.activeCategory === 'Saved') {
+      els['results-grid'].innerHTML = '<div class="empty-state">No saved matches yet. Tap the star icon on any match card to bookmark it here.</div>';
+    } else if (state.activeCategory === 'Instagram' && !state.liveMode) {
+      els['results-grid'].innerHTML = '<div class="empty-state">Local demo mode does not scrape Instagram. Configure an authorized visual-search proxy in <strong>Settings</strong> and click <strong>Run Live Web Search</strong>, or use the public web engines above.</div>';
+    } else {
+      els['results-grid'].innerHTML = `<div class="empty-state">No matches in the <strong>${state.activeCategory}</strong> category. Try switching back to <strong>All</strong>.</div>`;
+    }
     return;
   }
 
@@ -895,12 +1020,13 @@ function renderResultsGrid() {
     const pct = item.scores.overall;
     const tier = getConfidenceTier(pct);
     const saved = state.bookmarks.has(item.id);
+    const isIg = item.category === 'Instagram';
     const card = document.createElement('article');
     card.className = 'match-card';
     card.innerHTML = `
       <div class="match-media">
         <img src="${item.src}" alt="${item.title}" loading="lazy" />
-        <span class="match-category-tag">${item.category}</span>
+        <span class="match-category-tag ${isIg ? 'is-instagram' : ''}">${item.category}</span>
         <span class="match-score-tag">${pct}% match</span>
         <button type="button" class="match-bookmark-btn ${saved ? 'is-saved' : ''}" data-bookmark="${item.id}" aria-label="${saved ? 'Remove bookmark' : 'Save match'}" title="${saved ? 'Saved' : 'Save match'}">
           ${saved ? '★' : '☆'}
@@ -911,18 +1037,21 @@ function renderResultsGrid() {
           <span class="match-domain">${item.sourceDomain}</span>
           <span class="tier-pill ${tier.key}">${tier.label}</span>
         </div>
+        ${item.handle ? `<span class="match-handle">${item.handle}</span>` : ''}
         <h3 class="match-title">${item.title}</h3>
         <div class="match-meter" aria-hidden="true">
           <div class="match-meter-fill ${tier.key === 'high' ? '' : `is-${tier.key}`}" style="width:${pct}%"></div>
         </div>
         <div class="match-subscores">
-          ${item.scores.faceSimilarity !== null ? `<span>Face ${item.scores.faceSimilarity}%</span>` : `<span>dHash ${item.scores.dHashSimilarity}%</span>`}
-          <span>Color ${item.scores.colorSimilarity}%</span>
-          <span>Light ${item.scores.lightingSimilarity}%</span>
+          ${item.isLive
+            ? `<span>${item.captured || 'Live match'}</span><span>${item.isProfile ? 'Profile' : 'Page'}</span>`
+            : `${item.scores.faceSimilarity !== null ? `<span>Face ${item.scores.faceSimilarity}%</span>` : `<span>dHash ${item.scores.dHashSimilarity}%</span>`}<span>Color ${item.scores.colorSimilarity}%</span><span>Light ${item.scores.lightingSimilarity}%</span>`}
         </div>
         <div class="match-actions">
           <button type="button" class="btn-secondary btn-sm" data-compare="${item.id}">Compare</button>
-          <button type="button" class="btn-ghost btn-sm" data-search-this="${item.id}">Use as query</button>
+          ${item.isLive && item.url && /^https?:\/\//.test(item.url)
+            ? `<a href="${item.url}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm">${item.isProfile ? 'Open profile ↗' : 'Open source ↗'}</a>`
+            : `<button type="button" class="btn-ghost btn-sm" data-search-this="${item.id}">Use as query</button>`}
         </div>
       </div>
     `;
@@ -931,7 +1060,8 @@ function renderResultsGrid() {
       toggleBookmarkForId(item.id);
     });
     card.querySelector('[data-compare]').addEventListener('click', () => openCompareModal(item));
-    card.querySelector('[data-search-this]').addEventListener('click', () => loadQueryFromSrc(item.src, item.title, ''));
+    const useBtn = card.querySelector('[data-search-this]');
+    if (useBtn) useBtn.addEventListener('click', () => loadQueryFromSrc(item.src, item.title, ''));
     els['results-grid'].appendChild(card);
   }
 }

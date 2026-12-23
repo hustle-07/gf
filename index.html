@@ -356,14 +356,30 @@
       <section class="web-handoff" aria-labelledby="web-handoff-title">
         <div class="handoff-head">
           <div>
-            <h3 id="web-handoff-title">Search the public web</h3>
+            <h3 id="web-handoff-title">Search the public web &amp; Instagram</h3>
             <p id="handoff-note">
-              Because browsers block cross-origin scraping, copy or download your cropped photo, then drop it into a public reverse-image engine below. If you loaded an image URL, links open it directly.
+              Finding public Instagram or social profiles from a face requires a server-side visual search index. Copy or download your crop for free engines below, or configure an authorized API proxy in <strong>Settings</strong>.
             </p>
           </div>
-          <button type="button" class="btn-secondary btn-sm" id="btn-copy-crop">Copy crop image</button>
+          <div class="handoff-actions">
+            <button type="button" class="btn-primary btn-sm" id="btn-run-live-search">Run Live Web Search</button>
+            <button type="button" class="btn-secondary btn-sm" id="btn-copy-crop">Copy crop image</button>
+          </div>
         </div>
         <div class="engine-grid" id="web-engines-grid"></div>
+        <div class="social-pivot-bar">
+          <form id="social-pivot-form" class="url-form" novalidate>
+            <label for="social-clue-input" class="sr-only">Optional name or username clue</label>
+            <input
+              type="text"
+              id="social-clue-input"
+              placeholder="Optional name or @handle clue for public Instagram / social search…"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-secondary btn-sm">Build links</button>
+          </form>
+          <div class="pivot-links" id="social-pivot-links" hidden></div>
+        </div>
       </section>
 
       <!-- Live Weight Tuning Bar -->
@@ -397,6 +413,7 @@
         <div class="filter-tabs" role="tablist" aria-label="Filter matches by source category" id="category-filters">
           <button type="button" role="tab" aria-selected="true" class="filter-tab is-active" data-category="All">All</button>
           <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Saved">Saved <em id="saved-count">0</em></button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Instagram">Instagram</button>
           <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Social">Social</button>
           <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="News & Blogs">News &amp; Blogs</button>
           <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Image Platforms">Image Platforms</button>
@@ -603,6 +620,27 @@
           <p class="micro-note" id="settings-ai-desc">Uses MIT @vladmandic/face-api loaded lazily from jsDelivr (~6 MB). Runs 100% locally in your browser once loaded.</p>
         </div>
         <button type="button" class="btn-secondary btn-sm" id="btn-settings-load-ai">Load AI</button>
+      </div>
+
+      <div class="setting-row is-stacked">
+        <div class="api-setting-stack">
+          <div>
+            <strong>Live Web Search API (Instagram &amp; Social)</strong>
+            <p class="micro-note">Point to <code>node server/search-server.mjs</code> or your deployed <code>/api/search</code> endpoint (requires <code>GOOGLE_VISION_API_KEY</code> or <code>SERPAPI_KEY</code>).</p>
+          </div>
+          <div class="url-form">
+            <label for="settings-api-endpoint" class="sr-only">Live search API endpoint</label>
+            <input
+              type="url"
+              id="settings-api-endpoint"
+              placeholder="http://127.0.0.1:8787/api/search"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="btn-secondary btn-sm" id="btn-test-api">Test</button>
+          </div>
+          <p class="micro-note" id="settings-api-status">Not configured — using local demo archive.</p>
+        </div>
       </div>
 
       <div class="setting-row">

@@ -41,6 +41,22 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000` in your browser.
 
+## Live Web & Instagram Profile Search (Optional Backend Proxy)
+
+Commercial apps like Sherlock find public Instagram profiles from a face using a **paid server-side visual search API** (browsers cannot scrape Google Lens or Instagram directly due to CORS, bot protection, and secret key security).
+
+This repo includes a zero-dependency Node proxy ([`server/search-server.mjs`](server/search-server.mjs)) and a matching Netlify Function ([`netlify/functions/search.mjs`](netlify/functions/search.mjs)) that call authorized public APIs, classify returned URLs into **`Instagram`**, **`Social`**, **`News & Blogs`**, **`Image Platforms`**, and **`Web`**, and extract `@handle` profile links:
+
+```bash
+# Option A: Google Cloud Vision WEB_DETECTION (supports direct photo uploads & URLs)
+GOOGLE_VISION_API_KEY=your_key node server/search-server.mjs
+
+# Option B: SerpApi Google Lens (supports public image URLs)
+SERPAPI_KEY=your_key node server/search-server.mjs
+```
+
+Then open **Settings → Live Web Search API** in the app, paste `http://127.0.0.1:8787/api/search` (or `/api/search` on Netlify), click **Test**, and run **Run Live Web Search** from the Matches view.
+
 ## Responsible Use
 
 Visual similarity is **not** identity verification. Matches reflect pixel-level tone, color, and structure similarity (or optional face embeddings) only and may include look-alikes or unrelated images. Do not use this tool to harass, stalk, impersonate, or make decisions regarding employment, housing, credit, education, or legal matters.
