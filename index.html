@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sherlock — Visual &amp; Face Similarity Search Studio</title>
+  <meta name="description" content="Privacy-first reverse image and visual similarity lookup studio. Upload a photo, frame one or more faces, compute perceptual hashes or optional 128-D neural embeddings locally, and launch public web reverse-image searches." />
+  <meta name="theme-color" content="#15171a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="site-header" role="banner">
+    <div class="header-inner">
+      <a href="#top" class="brand" id="brand-home" aria-label="Sherlock home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10.5" cy="10.5" r="6.5"></circle>
+            <path d="M15.5 15.5L21 21"></path>
+            <path d="M8 10.5h5"></path>
+            <path d="M10.5 8v5"></path>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Sherlock</span>
+        <span class="brand-tag">Visual Lookup</span>
+      </a>
+
+      <nav class="step-nav" aria-label="Search workflow steps">
+        <button type="button" class="step-pill is-active" data-step="upload" id="nav-step-upload">
+          <span class="step-num">01</span>
+          <span class="step-label">Source</span>
+        </button>
+        <span class="step-sep" aria-hidden="true"></span>
+        <button type="button" class="step-pill" data-step="crop" id="nav-step-crop" disabled>
+          <span class="step-num">02</span>
+          <span class="step-label">Frame</span>
+        </button>
+        <span class="step-sep" aria-hidden="true"></span>
+        <button type="button" class="step-pill" data-step="results" id="nav-step-results" disabled>
+          <span class="step-num">03</span>
+          <span class="step-label">Matches</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn-ghost" id="btn-open-archive" aria-haspopup="dialog" title="Manage local reference archive">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>Archive <em id="archive-count">6</em></span>
+        </button>
+        <button type="button" class="btn-ghost" id="btn-open-history" aria-haspopup="dialog" title="On-device search history">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          <span>History <em id="history-count">0</em></span>
+        </button>
+        <button type="button" class="btn-ghost btn-icon-only" id="btn-open-settings" aria-haspopup="dialog" aria-label="Settings and AI mode" title="Settings & Neural Face AI">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="workspace">
+    <!-- STEP 1: UPLOAD / CAMERA / URL / BATCH -->
+    <section id="view-upload" class="view is-active" aria-labelledby="upload-heading">
+      <div class="intro-row">
+        <div class="intro-copy">
+          <h1 id="upload-heading">Find visually similar faces and images from a single photo.</h1>
+          <p class="intro-lead">
+            Frame a face or subject, generate an on-device perceptual fingerprint (or opt in to 128-D neural face recognition), compare against your local archive, and launch public web reverse-image searches. No account required—everything stays inside your browser.
+          </p>
+        </div>
+        <dl class="intro-specs" aria-label="Privacy and engine specifications">
+          <div>
+            <dt>Processing</dt>
+            <dd>100% On-Device</dd>
+          </div>
+          <div>
+            <dt>Matching Engine</dt>
+            <dd id="hero-engine-label">Perceptual Hash + RGB</dd>
+          </div>
+          <div>
+            <dt>History Mode</dt>
+            <dd id="hero-privacy-label">Local Browser Only</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="mode-switcher" role="tablist" aria-label="Lookup mode">
+        <button type="button" role="tab" aria-selected="true" class="mode-tab is-active" id="mode-tab-single" data-mode="single">Single Photo Lookup</button>
+        <button type="button" role="tab" aria-selected="false" class="mode-tab" id="mode-tab-batch" data-mode="batch">Batch Duplicate Scanner</button>
+      </div>
+
+      <!-- Single Photo Intake -->
+      <div class="intake-grid" id="panel-single-mode">
+        <div class="dropzone-card" id="dropzone" role="region" tabindex="0" aria-label="Upload a photo by clicking or dragging and dropping">
+          <input type="file" id="file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" />
+          <div class="dropzone-visual" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 9V6a2 2 0 0 1 2-2h3"></path>
+              <path d="M15 4h3a2 2 0 0 1 2 2v3"></path>
+              <path d="M20 15v3a2 2 0 0 1-2 2h-3"></path>
+              <path d="M9 20H6a2 2 0 0 1-2-2v-3"></path>
+              <circle cx="12" cy="10.2" r="2.6"></circle>
+              <path d="M7.8 16.4c.9-1.9 2.4-2.8 4.2-2.8s3.3.9 4.2 2.8"></path>
+            </svg>
+          </div>
+          <h2>Drop a photo here, or browse files</h2>
+          <p class="dropzone-hint">Supports JPG, PNG, WebP, and AVIF, or press <kbd>Ctrl+V</kbd> to paste from your clipboard.</p>
+          <div class="dropzone-buttons">
+            <label for="file-input" class="btn-primary file-trigger-label" id="btn-choose-file">Choose Photo</label>
+            <button type="button" class="btn-secondary" id="btn-open-camera">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+              Use Camera
+            </button>
+          </div>
+        </div>
+
+        <div class="intake-side">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Paste an image URL</h3>
+              <span class="mono-meta">Direct link</span>
+            </div>
+            <form id="url-form" class="url-form" novalidate>
+              <label for="image-url-input" class="sr-only">Image URL</label>
+              <input
+                type="url"
+                id="image-url-input"
+                placeholder="https://example.com/photo.jpg"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="submit" class="btn-primary" id="btn-load-url">Load</button>
+            </form>
+            <p class="field-feedback" id="url-feedback" role="status" aria-live="polite"></p>
+            <p class="micro-note">
+              Cross-origin links without CORS headers still open directly inside Google Lens, Bing, Yandex, and TinEye.
+            </p>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Try a bundled sample</h3>
+              <span class="mono-meta">Instant demo</span>
+            </div>
+            <div class="sample-row" id="sample-queries"></div>
+          </div>
+
+          <div class="panel-card ai-callout">
+            <div class="ai-callout-copy">
+              <div class="ai-callout-title">Neural Face AI <span class="mono-meta" id="ai-status-chip">Optional</span></div>
+              <p class="micro-note">Loads open-source 128-D face recognition &amp; 68-point landmarks locally in your browser via jsDelivr.</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="btn-enable-ai">Enable AI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Duplicate Scanner -->
+      <div class="batch-panel" id="panel-batch-mode" hidden>
+        <div class="panel-card batch-intake">
+          <div>
+            <h2>Compare multiple photos at once</h2>
+            <p class="dropzone-hint">Select 2 to 12 images to compute perceptual hashes locally and detect visually similar or duplicate pairs inside the batch—or test immediately with the bundled demo set.</p>
+          </div>
+          <div class="dropzone-buttons">
+            <input type="file" id="batch-file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" multiple />
+            <label for="batch-file-input" class="btn-primary file-trigger-label" id="btn-batch-select">Select Photos</label>
+            <button type="button" class="btn-secondary" id="btn-batch-demo">Scan Bundled Demo Set</button>
+          </div>
+        </div>
+        <div id="batch-results-container" class="batch-results-container" hidden>
+          <div class="batch-summary-head">
+            <h3 id="batch-summary-heading">Pairwise similarity results</h3>
+            <span class="mono-meta" id="batch-meta-count">—</span>
+          </div>
+          <div class="batch-pairs-grid" id="batch-pairs-grid"></div>
+        </div>
+      </div>
+
+      <footer class="responsible-strip" aria-label="Responsible use notice">
+        <div class="responsible-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </div>
+        <p>
+          <strong>Visual similarity, not identity verification.</strong> Results reflect pixel-level, tone, and structure similarity (or optional face embeddings) only and may include look-alikes or unrelated images. Do not use Sherlock to harass, stalk, impersonate, or make decisions regarding employment, housing, credit, or legal matters.
+        </p>
+      </footer>
+    </section>
+
+    <!-- STEP 2: INTERACTIVE CROP & FRAME -->
+    <section id="view-crop" class="view" aria-labelledby="crop-heading" hidden>
+      <div class="section-bar">
+        <div>
+          <h2 id="crop-heading" class="view-title">Frame the face or subject</h2>
+          <p class="view-subtitle">Drag or resize the viewfinder reticle. Use arrow keys for fine nudging.</p>
+        </div>
+        <button type="button" class="btn-ghost" id="btn-change-photo">Choose different photo</button>
+      </div>
+
+      <div class="face-picker-bar" id="face-picker-bar" hidden>
+        <span class="mono-meta">Detected faces:</span>
+        <div class="face-chips" id="face-chips"></div>
+        <label class="landmark-toggle">
+          <input type="checkbox" id="toggle-landmarks" checked />
+          <span>Show 68-pt landmarks</span>
+        </label>
+      </div>
+
+      <div class="crop-layout">
+        <div class="darkroom-frame">
+          <div class="cropper-stage" id="cropper-stage">
+            <canvas id="cropper-canvas" aria-label="Uploaded image preview for cropping"></canvas>
+            <canvas id="landmark-canvas" class="landmark-overlay" aria-hidden="true"></canvas>
+            <div class="crop-box" id="crop-box" role="region" aria-label="Draggable crop selection">
+              <div class="crop-oval-guide" id="crop-oval-guide" aria-hidden="true"></div>
+              <div class="crop-grid-lines" aria-hidden="true"></div>
+              <span class="crop-handle h-tl" data-handle="tl" aria-hidden="true"></span>
+              <span class="crop-handle h-tr" data-handle="tr" aria-hidden="true"></span>
+              <span class="crop-handle h-bl" data-handle="bl" aria-hidden="true"></span>
+              <span class="crop-handle h-br" data-handle="br" aria-hidden="true"></span>
+              <span class="crop-handle h-t" data-handle="t" aria-hidden="true"></span>
+              <span class="crop-handle h-b" data-handle="b" aria-hidden="true"></span>
+              <span class="crop-handle h-l" data-handle="l" aria-hidden="true"></span>
+              <span class="crop-handle h-r" data-handle="r" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="darkroom-toolbar" role="toolbar" aria-label="Crop framing controls">
+            <div class="tool-group" role="group" aria-label="Aspect ratio">
+              <button type="button" class="tool-btn is-selected" data-aspect="1" id="aspect-1-1">1:1 Face</button>
+              <button type="button" class="tool-btn" data-aspect="0.8" id="aspect-4-5">4:5 Portrait</button>
+              <button type="button" class="tool-btn" data-aspect="free" id="aspect-free">Free</button>
+            </div>
+            <div class="tool-group" role="group" aria-label="Transform">
+              <button type="button" class="tool-btn" id="btn-auto-frame" title="Auto-frame detected face region">Auto-frame</button>
+              <button type="button" class="tool-btn" id="btn-zoom-in" title="Tighter crop" aria-label="Tighter crop">−</button>
+              <button type="button" class="tool-btn" id="btn-zoom-out" title="Wider crop" aria-label="Wider crop">+</button>
+              <button type="button" class="tool-btn" id="btn-rotate" title="Rotate 90 degrees">Rotate 90°</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="crop-inspector" aria-label="Crop preview and image quality">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Selected crop</h3>
+              <span class="mono-meta" id="detect-method-badge">Ready</span>
+            </div>
+            <div class="preview-pair">
+              <canvas id="crop-preview-canvas" width="220" height="220" aria-label="Cropped face preview"></canvas>
+              <dl class="crop-metrics">
+                <div>
+                  <dt>Dimensions</dt>
+                  <dd id="metric-dimensions">—</dd>
+                </div>
+                <div>
+                  <dt>Quality</dt>
+                  <dd id="metric-quality">—</dd>
+                </div>
+                <div>
+                  <dt>Sharpness</dt>
+                  <dd id="metric-sharpness">—</dd>
+                </div>
+                <div>
+                  <dt>Exposure</dt>
+                  <dd id="metric-brightness">—</dd>
+                </div>
+              </dl>
+            </div>
+            <div class="palette-strip" id="crop-palette" aria-label="Dominant tones"></div>
+            <div class="quality-notes" id="quality-notes" role="status"></div>
+          </div>
+
+          <button type="button" class="btn-primary btn-run" id="btn-run-search">
+            <span>Analyze &amp; Find Matches</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path>
+            </svg>
+          </button>
+
+          <p class="micro-note">
+            Scans calculate perceptual hashes locally, compare against <span id="inspector-archive-count">6</span> archive images, and prepare one-click links to public web reverse-image search engines.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SCANNING OVERLAY -->
+    <section id="view-scanning" class="view" aria-live="polite" hidden>
+      <div class="scan-stage">
+        <div class="scan-frame">
+          <img id="scan-thumb" src="" alt="Cropped image currently being analyzed" />
+          <div class="scan-line" aria-hidden="true"></div>
+          <div class="scan-corners" aria-hidden="true"></div>
+        </div>
+        <div class="scan-copy">
+          <p class="mono-meta" id="scan-stage-label">Step 1 of 4 · Initializing optical scan</p>
+          <h2 id="scan-heading">Generating visual fingerprint…</h2>
+          <div class="scan-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="scan-progressbar">
+            <div class="scan-progress-fill" id="scan-progress-fill"></div>
+          </div>
+          <ul class="scan-checklist" id="scan-checklist">
+            <li data-phase="0">Normalize cropped image &amp; extract luminance</li>
+            <li data-phase="1">Compute 64-bit dHash &amp; aHash fingerprints</li>
+            <li data-phase="2">Measure color distribution &amp; face features</li>
+            <li data-phase="3">Rank local reference archive &amp; prepare web links</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: RESULTS & WEB HANDOFF -->
+    <section id="view-results" class="view" aria-labelledby="results-heading" hidden>
+      <div class="results-summary-bar">
+        <div class="query-summary">
+          <img id="result-query-thumb" src="" alt="Your cropped query image" class="query-thumb" />
+          <div>
+            <p class="mono-meta">Fingerprint · <span id="result-dhash">—</span> <span id="result-mode-badge"></span></p>
+            <h2 id="results-heading" class="view-title">Ranked visual matches</h2>
+            <p class="view-subtitle" id="results-meta-line">Compared locally against reference archive</p>
+          </div>
+        </div>
+        <div class="summary-actions">
+          <button type="button" class="btn-secondary btn-sm" id="btn-adjust-crop">Adjust crop</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-download-crop">Download PNG</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-export-json">Export JSON</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-print-report">Print / PDF</button>
+          <button type="button" class="btn-primary btn-sm" id="btn-new-search">New search</button>
+        </div>
+      </div>
+
+      <!-- Public Web Reverse-Image Search Handoff -->
+      <section class="web-handoff" aria-labelledby="web-handoff-title">
+        <div class="handoff-head">
+          <div>
+            <h3 id="web-handoff-title">Search the public web &amp; Instagram</h3>
+            <p id="handoff-note">
+              Finding public Instagram or social profiles from a face requires a server-side visual search index. Copy or download your crop for free engines below, or configure an authorized API proxy in <strong>Settings</strong>.
+            </p>
+          </div>
+          <div class="handoff-actions">
+            <button type="button" class="btn-primary btn-sm" id="btn-run-live-search">Run Live Web Search</button>
+            <button type="button" class="btn-secondary btn-sm" id="btn-copy-crop">Copy crop image</button>
+          </div>
+        </div>
+        <div class="engine-grid" id="web-engines-grid"></div>
+        <div class="social-pivot-bar">
+          <form id="social-pivot-form" class="url-form" novalidate>
+            <label for="social-clue-input" class="sr-only">Optional name or username clue</label>
+            <input
+              type="text"
+              id="social-clue-input"
+              placeholder="Optional name or @handle clue for public Instagram / social search…"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-secondary btn-sm">Build links</button>
+          </form>
+          <div class="pivot-links" id="social-pivot-links" hidden></div>
+        </div>
+      </section>
+
+      <!-- Live Weight Tuning Bar -->
+      <details class="weights-accordion" id="weights-accordion">
+        <summary>
+          <span>Tune ranking weights</span>
+          <span class="mono-meta">Live re-rank without re-scanning</span>
+        </summary>
+        <div class="weights-grid">
+          <label class="weight-control">
+            <span>Structure (dHash/aHash) <strong id="w-val-structure">45</strong>%</span>
+            <input type="range" min="0" max="100" value="45" id="w-structure" />
+          </label>
+          <label class="weight-control">
+            <span>Color Palette <strong id="w-val-color">25</strong>%</span>
+            <input type="range" min="0" max="100" value="25" id="w-color" />
+          </label>
+          <label class="weight-control">
+            <span>Lighting Profile <strong id="w-val-lighting">12</strong>%</span>
+            <input type="range" min="0" max="100" value="12" id="w-lighting" />
+          </label>
+          <label class="weight-control">
+            <span>Composition <strong id="w-val-composition">18</strong>%</span>
+            <input type="range" min="0" max="100" value="18" id="w-composition" />
+          </label>
+        </div>
+      </details>
+
+      <!-- Local Archive Results -->
+      <div class="results-controls">
+        <div class="filter-tabs" role="tablist" aria-label="Filter matches by source category" id="category-filters">
+          <button type="button" role="tab" aria-selected="true" class="filter-tab is-active" data-category="All">All</button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Saved">Saved <em id="saved-count">0</em></button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Instagram">Instagram</button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Social">Social</button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="News & Blogs">News &amp; Blogs</button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Image Platforms">Image Platforms</button>
+          <button type="button" role="tab" aria-selected="false" class="filter-tab" data-category="Web">Web</button>
+        </div>
+        <div class="sort-info">
+          <span class="badge-local" id="scoring-mode-badge">Real client-side pixel scoring</span>
+          <label for="sort-select" class="sr-only">Sort matches</label>
+          <select id="sort-select" class="select-clean">
+            <option value="overall">Sort: Overall similarity</option>
+            <option value="faceSimilarity">Sort: Face embedding (128-D)</option>
+            <option value="dHashSimilarity">Sort: Structural hash (dHash)</option>
+            <option value="colorSimilarity">Sort: Color palette</option>
+            <option value="lightingSimilarity">Sort: Lighting profile</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results-grid" id="results-grid" aria-live="polite"></div>
+
+      <footer class="responsible-strip" aria-label="Disclaimer">
+        <div class="responsible-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        <p>
+          Matches above are computed locally against the bundled editorial demo archive (plus any images you add via <strong>Archive</strong>). Always verify results carefully—visual similarity does not prove two images depict the same person.
+        </p>
+      </footer>
+    </section>
+  </main>
+
+  <!-- CAMERA MODAL -->
+  <dialog id="camera-dialog" class="modal" aria-labelledby="camera-title">
+    <div class="modal-head">
+      <h3 id="camera-title">Capture a face photo</h3>
+      <button type="button" class="icon-close" data-close="camera-dialog" aria-label="Close camera">&times;</button>
+    </div>
+    <div class="camera-stage">
+      <video id="camera-video" autoplay playsinline muted></video>
+      <div class="camera-oval" aria-hidden="true"></div>
+      <p class="camera-status" id="camera-status"></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-secondary" data-close="camera-dialog">Cancel</button>
+      <button type="button" class="btn-primary" id="btn-capture-photo">Capture Photo</button>
+    </div>
+  </dialog>
+
+  <!-- COMPARE MODAL (Side-by-Side + Split Overlay Slider) -->
+  <dialog id="compare-dialog" class="modal modal-wide" aria-labelledby="compare-title">
+    <div class="modal-head">
+      <div>
+        <p class="mono-meta" id="compare-source-domain">—</p>
+        <h3 id="compare-title">Side-by-side comparison</h3>
+      </div>
+      <div class="compare-head-actions">
+        <div class="segmented" role="group" aria-label="Comparison view mode">
+          <button type="button" class="seg-btn is-active" id="cmp-mode-side">Side-by-side</button>
+          <button type="button" class="seg-btn" id="cmp-mode-overlay">Overlay slider</button>
+        </div>
+        <button type="button" class="icon-close" data-close="compare-dialog" aria-label="Close comparison">&times;</button>
+      </div>
+    </div>
+    <div class="compare-body">
+      <div>
+        <div class="compare-pair" id="compare-side-view">
+          <figure>
+            <img id="compare-query-img" src="" alt="Your cropped query image" />
+            <figcaption>Query crop</figcaption>
+          </figure>
+          <figure>
+            <img id="compare-match-img" src="" alt="Matched reference image" />
+            <figcaption id="compare-match-caption">Reference image</figcaption>
+          </figure>
+        </div>
+
+        <div class="compare-overlay-view" id="compare-overlay-view" hidden>
+          <div class="overlay-frame">
+            <img id="overlay-base-img" src="" alt="Reference match image" />
+            <div class="overlay-clip" id="overlay-clip">
+              <img id="overlay-top-img" src="" alt="Query crop overlay" />
+            </div>
+            <div class="overlay-divider" id="overlay-divider" aria-hidden="true"></div>
+            <span class="overlay-label left">Query</span>
+            <span class="overlay-label right">Match</span>
+          </div>
+          <label class="overlay-slider-label">
+            <span>Drag slider to compare alignment</span>
+            <input type="range" min="0" max="100" value="50" id="overlay-range" />
+          </label>
+        </div>
+      </div>
+
+      <div class="compare-scores">
+        <div class="score-hero">
+          <span class="score-hero-num" id="compare-overall">—</span>
+          <div>
+            <span class="score-hero-label">Overall visual similarity</span>
+            <div class="tier-pill" id="compare-tier-pill">—</div>
+          </div>
+        </div>
+        <div class="breakdown-list" id="compare-breakdown"></div>
+        <p class="compare-note" id="compare-note"></p>
+        <dl class="compare-hashes">
+          <div>
+            <dt>Query dHash</dt>
+            <dd id="compare-query-hash">—</dd>
+          </div>
+          <div>
+            <dt>Match dHash</dt>
+            <dd id="compare-match-hash">—</dd>
+          </div>
+          <div>
+            <dt>Hamming distance</dt>
+            <dd id="compare-hamming">—</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-secondary" id="btn-compare-bookmark">Save match</button>
+      <button type="button" class="btn-secondary" data-close="compare-dialog">Close</button>
+      <button type="button" class="btn-primary" id="btn-use-match-as-query">Search using this image</button>
+    </div>
+  </dialog>
+
+  <!-- HISTORY DRAWER DIALOG -->
+  <dialog id="history-dialog" class="modal modal-drawer" aria-labelledby="history-title">
+    <div class="modal-head">
+      <div>
+        <h3 id="history-title">On-device search history</h3>
+        <p class="modal-sub">Stored only in this browser via localStorage.</p>
+      </div>
+      <button type="button" class="icon-close" data-close="history-dialog" aria-label="Close history">&times;</button>
+    </div>
+    <div class="drawer-body" id="history-list"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn-ghost danger-text" id="btn-clear-history">Clear all history</button>
+      <button type="button" class="btn-secondary" data-close="history-dialog">Done</button>
+    </div>
+  </dialog>
+
+  <!-- LOCAL ARCHIVE DIALOG -->
+  <dialog id="archive-dialog" class="modal modal-wide" aria-labelledby="archive-title">
+    <div class="modal-head">
+      <div>
+        <h3 id="archive-title">Local reference archive</h3>
+        <p class="modal-sub">Add your own photos temporarily (in memory) to test real similarity matching against them.</p>
+      </div>
+      <button type="button" class="icon-close" data-close="archive-dialog" aria-label="Close archive">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div class="archive-add-row">
+        <input type="file" id="archive-file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" multiple />
+        <label for="archive-file-input" class="btn-primary file-trigger-label" id="btn-add-archive">Add photos to archive</label>
+        <span class="mono-meta" id="archive-summary-text">6 bundled editorial images</span>
+      </div>
+      <div class="archive-grid" id="archive-grid"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-secondary" data-close="archive-dialog">Close</button>
+    </div>
+  </dialog>
+
+  <!-- SETTINGS & NEURAL AI DIALOG -->
+  <dialog id="settings-dialog" class="modal" aria-labelledby="settings-title">
+    <div class="modal-head">
+      <div>
+        <h3 id="settings-title">Settings &amp; Neural AI</h3>
+        <p class="modal-sub">Customize appearance, privacy, and recognition engine.</p>
+      </div>
+      <button type="button" class="icon-close" data-close="settings-dialog" aria-label="Close settings">&times;</button>
+    </div>
+    <div class="settings-body">
+      <div class="setting-row">
+        <div>
+          <strong>Theme</strong>
+          <p class="micro-note">Switch between Archival Light and Optical Dark studio modes.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Theme">
+          <button type="button" class="seg-btn is-active" id="theme-light-btn">Light</button>
+          <button type="button" class="seg-btn" id="theme-dark-btn">Dark</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Incognito mode</strong>
+          <p class="micro-note">Pause saving new searches to local browser history.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-incognito" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Neural Face AI (128-D embeddings)</strong>
+          <p class="micro-note" id="settings-ai-desc">Uses MIT @vladmandic/face-api loaded lazily from jsDelivr (~6 MB). Runs 100% locally in your browser once loaded.</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="btn-settings-load-ai">Load AI</button>
+      </div>
+
+      <div class="setting-row is-stacked">
+        <div class="api-setting-stack">
+          <div>
+            <strong>Live Web Search API (Instagram &amp; Social)</strong>
+            <p class="micro-note">Point to <code>node server/search-server.mjs</code> or your deployed <code>/api/search</code> endpoint (requires <code>GOOGLE_VISION_API_KEY</code> or <code>SERPAPI_KEY</code>).</p>
+          </div>
+          <div class="url-form">
+            <label for="settings-api-endpoint" class="sr-only">Live search API endpoint</label>
+            <input
+              type="url"
+              id="settings-api-endpoint"
+              placeholder="http://127.0.0.1:8787/api/search"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="btn-secondary btn-sm" id="btn-test-api">Test</button>
+          </div>
+          <p class="micro-note" id="settings-api-status">Not configured — using local demo archive.</p>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Reset ranking weights</strong>
+          <p class="micro-note">Restore default balance (45% Structure, 25% Color, 12% Lighting, 18% Composition).</p>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" id="btn-reset-weights">Reset</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-primary" data-close="settings-dialog">Done</button>
+    </div>
+  </dialog>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
