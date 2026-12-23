@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sherlock-studio-v2.2';
+const CACHE_NAME = 'sherlock-studio-v2.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -39,21 +39,36 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Only cache same-origin shell & bundled assets; leave CDN/external links untouched
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((res) => {
+  // Network-first for HTML/JS/CSS so deployed fixes show up immediately;
+  // cache-first for bundled images/icons.
+  const isImage = /\.(jpe?g|png|webp|svg|ico)$/i.test(url.pathname);
+  if (isImage) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
           }
           return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+        });
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });

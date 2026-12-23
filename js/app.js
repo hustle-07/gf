@@ -204,19 +204,16 @@ function bindEvents() {
     });
   });
 
-  // Upload interactions
-  els['btn-choose-file'].addEventListener('click', (e) => {
-    e.stopPropagation();
-    els['file-input'].click();
-  });
+  // Upload interactions (btn-choose-file is a native <label for="file-input">)
   els['btn-open-camera'].addEventListener('click', (e) => {
     e.stopPropagation();
     openCameraModal();
   });
   els['dropzone'].addEventListener('click', (e) => {
-    if (e.target === els['dropzone'] || !e.target.closest('button')) {
-      els['file-input'].click();
+    if (e.target.closest('button') || e.target.closest('label') || e.target === els['file-input']) {
+      return;
     }
+    els['file-input'].click();
   });
   els['dropzone'].addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -236,13 +233,13 @@ function bindEvents() {
   });
   els['dropzone'].addEventListener('drop', (e) => {
     const file = e.dataTransfer?.files?.[0];
-    if (file && file.type.startsWith('image/')) handleFileSelection(file);
-    else showToast('Please drop an image file (JPG, PNG, or WebP).');
+    if (file && isLikelyImageFile(file)) handleFileSelection(file);
+    else showToast('Please drop an image file (JPG, PNG, WebP, or AVIF).');
   });
   els['file-input'].addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (file) handleFileSelection(file);
-    e.target.value = '';
+    setTimeout(() => { e.target.value = ''; }, 0);
   });
 
   window.addEventListener('paste', (e) => {
@@ -269,9 +266,12 @@ function bindEvents() {
   els['btn-enable-ai'].addEventListener('click', () => handleEnableNeuralAI());
   els['btn-settings-load-ai'].addEventListener('click', () => handleEnableNeuralAI());
 
-  // Batch scanner
-  els['btn-batch-select'].addEventListener('click', () => els['batch-file-input'].click());
-  els['batch-file-input'].addEventListener('change', (e) => handleBatchFiles(e.target.files));
+  // Batch scanner (btn-batch-select is a native <label for="batch-file-input">)
+  els['batch-file-input'].addEventListener('change', (e) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    setTimeout(() => { e.target.value = ''; }, 0);
+    handleBatchFiles(files);
+  });
   els['btn-batch-demo'].addEventListener('click', () => runBatchDemo());
 
   // Cropper controls
@@ -385,13 +385,16 @@ function bindEvents() {
     showToast('Local search history cleared.');
   });
 
-  // Archive
+  // Archive (btn-add-archive is a native <label for="archive-file-input">)
   els['btn-open-archive'].addEventListener('click', () => {
     renderArchiveGrid();
     els['archive-dialog'].showModal();
   });
-  els['btn-add-archive'].addEventListener('click', () => els['archive-file-input'].click());
-  els['archive-file-input'].addEventListener('change', (e) => handleAddArchiveFiles(e.target.files));
+  els['archive-file-input'].addEventListener('change', (e) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    setTimeout(() => { e.target.value = ''; }, 0);
+    handleAddArchiveFiles(files);
+  });
 
   // Settings
   els['btn-open-settings'].addEventListener('click', () => {
@@ -504,14 +507,64 @@ function renderSamples() {
   }
 }
 
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|avif|jfif|heic|heif|tiff?)$/i;
+
+function isLikelyImageFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.startsWith('image/')) return true;
+  if (file.name && IMAGE_EXT_RE.test(file.name)) return true;
+  // Some mobile gallery pickers omit both MIME type and extension; attempt decode
+  return !file.type;
+}
+
+async function readNormalizedImageFile(file, maxDim = 1600) {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(objectUrl, { allowAnonymous: false });
+    const nw = img.naturalWidth || img.width;
+    const nh = img.naturalHeight || img.height;
+    if (!nw || !nh) throw new Error('Empty image dimensions');
+    const scale = Math.min(1, maxDim / Math.max(nw, nh));
+    const outW = Math.max(1, Math.round(nw * scale));
+    const outH = Math.max(1, Math.round(nh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, outW, outH);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    return { img: await loadImage(dataUrl, { allowAnonymous: false }), dataUrl };
+  } catch (err) {
+    // Fallback to FileReader for unusual formats
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = () => reject(new Error('FileReader failed'));
+        reader.readAsDataURL(file);
+      });
+      return { img: await loadImage(dataUrl, { allowAnonymous: false }), dataUrl };
+    } catch {
+      throw err;
+    }
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function handleFileSelection(file, overrideLabel = null) {
-  const reader = new FileReader();
-  reader.onload = async (ev) => {
-    const label = overrideLabel || file.name.replace(/\.[^.]+$/, '') || 'Uploaded photo';
-    await loadQueryFromSrc(ev.target.result, label, '');
-  };
-  reader.onerror = () => showToast('Could not read the selected image file.');
-  reader.readAsDataURL(file);
+  if (!isLikelyImageFile(file)) {
+    showToast('Please select a valid image file (JPG, PNG, WebP, or AVIF).');
+    return;
+  }
+  const label = overrideLabel || (file.name || '').replace(/\.[^.]+$/, '') || 'Uploaded photo';
+  showToast('Loading photo…');
+  try {
+    const { img } = await readNormalizedImageFile(file);
+    await enterCropWithImage(img, label, '');
+  } catch {
+    showToast('Could not decode this photo format. Try JPG, PNG, or WebP.');
+  }
 }
 
 async function handleUrlSubmit() {
@@ -1131,17 +1184,23 @@ async function handleBatchFiles(files) {
     showToast('Select at least 2 photos to compare pairs.');
     return;
   }
-  const limited = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 12);
+  const limited = Array.from(files).filter((f) => isLikelyImageFile(f)).slice(0, 12);
+  if (limited.length < 2) {
+    showToast('Select at least 2 image files (JPG, PNG, or WebP).');
+    return;
+  }
   const items = [];
   for (const file of limited) {
-    const src = await new Promise((resolve) => {
-      const r = new FileReader();
-      r.onload = (ev) => resolve(ev.target.result);
-      r.onerror = () => resolve(null);
-      r.readAsDataURL(file);
-    });
-    if (!src) continue;
-    items.push({ label: file.name.replace(/\.[^.]+$/, ''), src });
+    try {
+      const { dataUrl } = await readNormalizedImageFile(file, 960);
+      items.push({ label: (file.name || '').replace(/\.[^.]+$/, '') || 'Photo', src: dataUrl });
+    } catch {
+      // skip unreadable image
+    }
+  }
+  if (items.length < 2) {
+    showToast('Could not decode at least 2 images. Try JPG, PNG, or WebP.');
+    return;
   }
   await runBatchComparison(items);
 }
@@ -1367,43 +1426,43 @@ function renderArchiveGrid() {
 async function handleAddArchiveFiles(files) {
   if (!files || files.length === 0) return;
   let added = 0;
+  let failed = 0;
   for (const file of files) {
-    if (!file.type.startsWith('image/')) continue;
-    const dataUrl = await new Promise((resolve) => {
-      const r = new FileReader();
-      r.onload = (ev) => resolve(ev.target.result);
-      r.onerror = () => resolve(null);
-      r.readAsDataURL(file);
-    });
-    if (!dataUrl) continue;
-    const id = `user-${Date.now()}-${added}`;
-    const item = {
-      id,
-      title: file.name.replace(/\.[^.]+$/, '') || 'Custom image',
-      sourceDomain: 'your-device.local',
-      category: 'Web',
-      captured: 'Added locally',
-      note: 'User-added image compared strictly inside your browser session.',
-      src: dataUrl,
-      isSample: false,
-    };
-    state.archive.unshift(item);
+    if (!isLikelyImageFile(file)) {
+      failed += 1;
+      continue;
+    }
     try {
-      const img = await loadImage(dataUrl, { allowAnonymous: false });
+      const { img, dataUrl } = await readNormalizedImageFile(file, 960);
+      const id = `user-${Date.now()}-${added}`;
+      const item = {
+        id,
+        title: (file.name || '').replace(/\.[^.]+$/, '') || 'Custom image',
+        sourceDomain: 'your-device.local',
+        category: 'Web',
+        captured: 'Added locally',
+        note: 'User-added image compared strictly inside your browser session.',
+        src: dataUrl,
+        isSample: false,
+      };
+      state.archive.unshift(item);
       state.archiveSignatures.set(id, computeVisualSignature(img));
       if (getFaceAIStatus().ready) {
         const res = await extractFaceDescriptor(img);
         state.archiveDescriptors.set(id, res ? res.descriptor : null);
       }
+      added += 1;
     } catch {
-      // ignore
+      failed += 1;
     }
-    added += 1;
   }
-  els['archive-file-input'].value = '';
   updateCounters();
   renderArchiveGrid();
-  if (added > 0) showToast(`Added ${added} photo${added === 1 ? '' : 's'} to local archive.`);
+  if (added > 0) {
+    showToast(`Added ${added} photo${added === 1 ? '' : 's'} to local archive${failed ? ` (${failed} skipped)` : ''}.`);
+  } else {
+    showToast('Could not add selected file(s). Try JPG, PNG, or WebP.');
+  }
 }
 
 function updateCounters() {

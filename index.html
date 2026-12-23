@@ -108,8 +108,8 @@
 
       <!-- Single Photo Intake -->
       <div class="intake-grid" id="panel-single-mode">
-        <div class="dropzone-card" id="dropzone" role="button" tabindex="0" aria-label="Upload a photo by clicking or dragging and dropping">
-          <input type="file" id="file-input" accept="image/*" hidden />
+        <div class="dropzone-card" id="dropzone" role="region" tabindex="0" aria-label="Upload a photo by clicking or dragging and dropping">
+          <input type="file" id="file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" />
           <div class="dropzone-visual" aria-hidden="true">
             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 9V6a2 2 0 0 1 2-2h3"></path>
@@ -121,9 +121,9 @@
             </svg>
           </div>
           <h2>Drop a photo here, or browse files</h2>
-          <p class="dropzone-hint">Supports JPG, PNG, and WebP, or press <kbd>Ctrl+V</kbd> to paste from your clipboard.</p>
+          <p class="dropzone-hint">Supports JPG, PNG, WebP, and AVIF, or press <kbd>Ctrl+V</kbd> to paste from your clipboard.</p>
           <div class="dropzone-buttons">
-            <button type="button" class="btn-primary" id="btn-choose-file">Choose Photo</button>
+            <label for="file-input" class="btn-primary file-trigger-label" id="btn-choose-file">Choose Photo</label>
             <button type="button" class="btn-secondary" id="btn-open-camera">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
@@ -183,8 +183,8 @@
             <p class="dropzone-hint">Select 2 to 12 images to compute perceptual hashes locally and detect visually similar or duplicate pairs inside the batch—or test immediately with the bundled demo set.</p>
           </div>
           <div class="dropzone-buttons">
-            <input type="file" id="batch-file-input" accept="image/*" multiple hidden />
-            <button type="button" class="btn-primary" id="btn-batch-select">Select Photos</button>
+            <input type="file" id="batch-file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" multiple />
+            <label for="batch-file-input" class="btn-primary file-trigger-label" id="btn-batch-select">Select Photos</label>
             <button type="button" class="btn-secondary" id="btn-batch-demo">Scan Bundled Demo Set</button>
           </div>
         </div>
@@ -571,8 +571,8 @@
     </div>
     <div class="drawer-body">
       <div class="archive-add-row">
-        <input type="file" id="archive-file-input" accept="image/*" multiple hidden />
-        <button type="button" class="btn-primary" id="btn-add-archive">Add photos to archive</button>
+        <input type="file" id="archive-file-input" class="file-input-vh" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif,.heic,.heif" multiple />
+        <label for="archive-file-input" class="btn-primary file-trigger-label" id="btn-add-archive">Add photos to archive</label>
         <span class="mono-meta" id="archive-summary-text">6 bundled editorial images</span>
       </div>
       <div class="archive-grid" id="archive-grid"></div>
